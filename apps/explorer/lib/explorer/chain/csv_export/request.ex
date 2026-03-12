@@ -51,22 +51,20 @@ defmodule Explorer.Chain.CsvExport.Request do
         |> select([r], count(r.id))
         |> Repo.one()
 
-      if pending_count >= max_pending do
-        Repo.rollback(:too_many_pending_requests)
+      with {:too_many_pending_requests, false} <- {:too_many_pending_requests, pending_count >= max_pending},
+           {:ok, request} <-
+             %__MODULE__{remote_ip_hash: remote_ip_hash}
+             |> changeset()
+             |> Repo.insert(),
+           {:ok, _job} <-
+             args
+             |> Map.put(:request_id, request.id)
+             |> Worker.new()
+             |> Oban.insert() do
+        {:ok, request}
       else
-        with {:ok, request} <-
-               %__MODULE__{remote_ip_hash: remote_ip_hash}
-               |> changeset()
-               |> Repo.insert(),
-             {:ok, _job} <-
-               args
-               |> Map.put(:request_id, request.id)
-               |> Worker.new()
-               |> Oban.insert() do
-          {:ok, request}
-        else
-          {:error, error} -> Repo.rollback(error)
-        end
+        {:too_many_pending_requests, true} -> Repo.rollback(:too_many_pending_requests)
+        {:error, error} -> Repo.rollback(error)
       end
     end)
   end
