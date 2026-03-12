@@ -76,19 +76,6 @@ defmodule BlockScoutWeb.API.V2.CsvExportController do
     end
   end
 
-  defp stream_csv_chunks(csv_stream, conn) do
-    csv_stream
-    |> Enum.reduce_while(put_resp_params(conn), fn chunk, conn ->
-      case Conn.chunk(conn, chunk) do
-        {:ok, conn} ->
-          {:cont, conn}
-
-        {:error, :closed} ->
-          {:halt, conn}
-      end
-    end)
-  end
-
   @spec put_resp_params(Conn.t()) :: Conn.t()
   def put_resp_params(conn) do
     conn
